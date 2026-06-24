@@ -1,0 +1,73 @@
+-- LocalScript (Поместить в StarterPlayerScripts для тестирования в своей игре)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
+local camera = workspace.CurrentCamera
+
+-- 
+local isFlying = false
+local flySpeed = 50
+local flyKey = Enum.KeyCode.E -- Активация на кнопку E
+
+-- Создаем физический объект для перемещения
+local linearVelocity = Instance.new("LinearVelocity")
+linearVelocity.MaxForce = 0 -- Изначально выключен
+linearVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector3
+linearVelocity.Parent = rootPart
+
+local attachment = Instance.new("Attachment")
+attachment.Parent = rootPart
+linearVelocity.Attachment0 = attachment
+
+-- Функция включения/выключения полета
+local function toggleFly()
+    isFlying = not isFlying
+    if isFlying then
+        humanoid:ChangeState(Enum.HumanoidStateType.Physics) -- Отключаем стандартную физику ходьбы
+        linearVelocity.MaxForce = math.huge -- Даем бесконечную силу для удержания в воздухе
+    else
+        humanoid:ChangeState(Enum.HumanoidStateType.GettingUp) -- Возвращаем персонажа на ноги
+        linearVelocity.MaxForce = 0
+    end
+end
+
+-- Отслеживание нажатия клавиши активации
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end -- Игнорируем, если игрок пишет в чат
+    if input.KeyCode == flyKey then
+        toggleFly()
+    end
+end)
+
+-- Обновление направления движения каждый кадр
+RunService.RenderStepped:Connect(function()
+    if not isFlying then return end
+    
+    local moveDirection = Vector3.zero
+    
+    -- Проверяем нажатые клавиши для определения направления
+    if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+        moveDirection = moveDirection + camera.CFrame.LookVector
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+        moveDirection = moveDirection - camera.CFrame.LookVector
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+        moveDirection = moveDirection - camera.CFrame.RightVector
+    end
+    if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+        moveDirection = moveDirection + camera.CFrame.RightVector
+    end
+    
+    -- Если направление выбрано, двигаем персонажа, иначе удерживаем на месте
+    if moveDirection.Magnitude > 0 then
+        linearVelocity.VectorVelocity = moveDirection.Unit * flySpeed
+    else
+        linearVelocity.VectorVelocity = Vector3.zero
+    end
+end)
